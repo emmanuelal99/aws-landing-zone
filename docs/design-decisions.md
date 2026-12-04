@@ -132,7 +132,7 @@ Organizations management account.
 
 **Cost control:** each account has a 30-day free trial, which was used when the landing zone was first built. The GuardDuty Usage page is reviewed a week after each rebuild. Destroying the security folder (D-009) switches GuardDuty off in every account.
 
-**Plans after a rebuild:** S3 Protection is set in Terraform for every account. The other plans keep their defaults, so they are checked after each apply with `aws guardduty get-detector` in the Security account.
+**Plans are set in code:** every plan above is set on or off in Terraform for every account (`guardduty_plans` in `terraform/security/security_services.tf`). A new detector otherwise uses AWS defaults, which turned on plans that D-005 leaves off (F-011).
 
 **Evidence:** [GuardDuty members, plans and sample findings](evidence/README.md#threat-detection)
 

@@ -80,6 +80,7 @@ Problems found while building and importing, each with the cause, the fix and th
 - **[F-007](docs/findings.md#f-007-guardduty-could-not-be-turned-on-in-the-management-account-from-the-security-account):** the Security account could not turn on GuardDuty in the management account. The management account has to enable it first.
 - **[F-008](docs/findings.md#f-008-read-only-auditor-role-could-not-read-cloudfront-function-code), [F-010](docs/findings.md#f-010-read-only-auditor-role-could-not-read-budgets-or-cost-anomaly-alerts):** the read-only Auditor role needed specific extra read actions to review CloudFront function code and cost guardrails.
 - **[F-009](docs/findings.md#f-009-ebs-encryption-by-default-was-off-in-the-security-account):** EBS encryption by default was off in the Security account. Found while preparing the Terraform import, then fixed through Terraform.
+- **[F-011](docs/findings.md#f-011-guardduty-plans-that-should-be-off-were-on-in-the-management-account):** a GuardDuty detector created from the command line used AWS's default plans, which turned on paid plans that the design leaves off. Every plan is now set in code.
 
 ## Design decisions
 

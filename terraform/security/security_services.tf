@@ -93,11 +93,13 @@ resource "aws_guardduty_member" "this" {
   email       = each.value.email
 
   # Organisation members are enabled by CreateMembers; no invitation is sent.
-  # AWS reports an enabled member as "invited", so that value is ignored.
+  # AWS reports an enabled member as "invited", and does not return the email
+  # address, so both are ignored after creation. Without this, an imported
+  # member would be planned for replacement.
   invite = false
 
   lifecycle {
-    ignore_changes = [invite]
+    ignore_changes = [invite, email]
   }
 
   # On destroy, the membership must be removed before each member's own
@@ -110,24 +112,46 @@ resource "aws_guardduty_member" "this" {
 }
 
 # ---------------------------------------------------------------------------
-# Protection plans (D-005): foundational detection plus S3 Protection only.
-# Other plans stay at their defaults and are checked after each apply.
+# Protection plans (D-005): every plan is set in code for every account.
+# A new detector uses AWS defaults, which switched on EKS audit logs and
+# Malware Protection in the management account (finding F-011).
 # ---------------------------------------------------------------------------
 
-resource "aws_guardduty_detector_feature" "security_s3" {
-  provider    = aws.security
-  detector_id = aws_guardduty_detector.security.id
-  name        = "S3_DATA_EVENTS"
-  status      = "ENABLED"
+locals {
+  guardduty_plans = {
+    S3_DATA_EVENTS         = "ENABLED"  # S3 Protection
+    EKS_AUDIT_LOGS         = "DISABLED" # no EKS in use
+    EBS_MALWARE_PROTECTION = "DISABLED" # extra cost per scan
+    RDS_LOGIN_EVENTS       = "DISABLED" # no RDS in use
+    LAMBDA_NETWORK_LOGS    = "DISABLED" # no Lambda in use
+    RUNTIME_MONITORING     = "DISABLED" # needs an agent and VPC endpoints
+    AI_PROTECTION          = "DISABLED" # no AI services in use
+  }
+
+  # One entry per member account and plan, for example "dev/S3_DATA_EVENTS".
+  member_plans = {
+    for pair in setproduct(keys(local.guardduty_members), keys(local.guardduty_plans)) :
+    "${pair[0]}/${pair[1]}" => { member = pair[0], plan = pair[1] }
+  }
 }
 
-resource "aws_guardduty_member_detector_feature" "s3" {
+# The Security account's own detector.
+resource "aws_guardduty_detector_feature" "security" {
   provider    = aws.security
-  for_each    = local.guardduty_members
+  for_each    = local.guardduty_plans
   detector_id = aws_guardduty_detector.security.id
-  account_id  = each.value.account_id
-  name        = "S3_DATA_EVENTS"
-  status      = "ENABLED"
+  name        = each.key
+  status      = each.value
+}
+
+# Member detectors are configured by the administrator (Security account).
+resource "aws_guardduty_member_detector_feature" "this" {
+  provider    = aws.security
+  for_each    = local.member_plans
+  detector_id = aws_guardduty_detector.security.id
+  account_id  = local.guardduty_members[each.value.member].account_id
+  name        = each.value.plan
+  status      = local.guardduty_plans[each.value.plan]
 
   depends_on = [aws_guardduty_member.this]
 }
@@ -141,6 +165,8 @@ resource "aws_accessanalyzer_analyzer" "org" {
   provider      = aws.security
   analyzer_name = "org-external-access"
   type          = "ORGANIZATION"
+
+  tags = { Project = "Portfolio", Env = "Security", Owner = "Emmy" }
 
   depends_on = [time_sleep.delegation]
 }
