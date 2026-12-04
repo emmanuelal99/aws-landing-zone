@@ -172,3 +172,19 @@ The management account was then added as a member from the Security account, and
 
 - This is the same pattern as F-008: read-only managed policies have deliberate gaps, and some reviews need specific extra read actions.
 - Adding only the exact actions needed keeps the role narrow. A broad policy such as `Billing` or `ReadOnlyAccess` would also have fixed the error, but would have given far more access than the task needed.
+
+## F-011: GuardDuty plans that should be off were on in the management account
+
+**Found during:** importing the hand-made GuardDuty settings into Terraform after the December 2026 rebuild.
+**Severity:** Low (extra cost; no loss of protection)
+
+**What happened:** The plan for the import showed EKS audit log monitoring and Malware Protection for EC2 turned on in the management account. Both are off in D-005, and both were off in the Dev account.
+
+**Cause:** The management account's detector was created from the command line with `aws guardduty create-detector --enable` (the fix in F-007). A detector created this way uses AWS's default plans. Only S3 Protection had been set by hand afterwards, so the defaults for the other plans stayed on.
+
+**Fix:** Every GuardDuty plan is now set explicitly, on or off, for every account in Terraform (`guardduty_plans` in `terraform/security/security_services.tf`). A rebuild no longer depends on AWS defaults.
+
+**Lessons:**
+
+- Defaults can change over time and differ between the console, the CLI and Terraform. Settings that affect security or cost should be written down in code, not left to defaults.
+- Reviewing the plan for an import, not only the summary line, is what caught this. The summary showed only changes Terraform was asked to make, not the plans that were already on.

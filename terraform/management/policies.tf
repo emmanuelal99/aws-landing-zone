@@ -1,9 +1,11 @@
 # Organisation guardrails: SCPs and the tag policy, and where they are attached.
-# Policy content is read from the JSON files in ../policies, so the documented
-# policies and the live policies are always the same files.
+# Policy content is read from the JSON files in the policies/ folder at the top
+# of the repository, so the documented and live policies are the same files.
+# These are organisation-wide and free, so they stay when Dev or Security is
+# destroyed.
 
 locals {
-  policies_dir = "${path.module}/../policies"
+  policies_dir = "${path.module}/../../policies"
 
   # Every OU gets the same guardrails.
   guardrail_ous = {

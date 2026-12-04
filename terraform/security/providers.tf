@@ -1,4 +1,4 @@
-# Dev account (default provider)
+# Dev account (default provider): used only for the GuardDuty detector in Dev
 provider "aws" {
   region  = "eu-west-2"
   profile = var.dev_profile

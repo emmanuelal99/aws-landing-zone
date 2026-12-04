@@ -75,7 +75,7 @@ Applied in every account, so new resources start secure:
 2. **Tag every resource** with `Project`, `Env` and `Owner`, using approved values. A new project name must first be added to `policies/tag/tag-policy-standard.json` and applied through the landing zone Terraform.
 3. **Run compute in the private subnet**, with no public IP addresses. Inbound traffic arrives through a managed service, for example a CloudFront VPC origin. Administration uses SSM Session Manager.
 4. **Attach any new subnet to `portfolio-private-rt`.** A subnet without an explicit association falls back to the main route table and loses its routes.
-5. **Create a least-privilege instance role for the workload.** The role is created with the Admin role. A `PassRole` statement for that role only is then added to the Developer permission set in `terraform/identity.tf`.
+5. **Create a least-privilege instance role for the workload.** The role is created with the Admin role. A `PassRole` statement for that role only is then added to the Developer permission set in `terraform/management/identity.tf`.
 6. **Keep secrets in Parameter Store** as SecureString values. Never put secrets in code, images or Terraform state.
 7. **Keep the workload in its own repository with its own Terraform state.** Read platform resources with data sources; never manage them.
 8. **Turn the NAT gateway off** after every deployment or admin session.
@@ -101,7 +101,7 @@ A data source only reads. If the platform resource is missing, the plan stops wi
 |---|---|---|
 | Add the project's tag values to the tag policy | Platform | `policies/tag/`, landing zone Terraform |
 | Create the workload's instance role | Platform (Admin) | Dev account |
-| Add a scoped `PassRole` statement to the Developer permission set | Platform | `terraform/identity.tf` |
+| Add a scoped `PassRole` statement to the Developer permission set | Platform | `terraform/management/identity.tf` |
 | Create the workload's repository and Terraform state | Workload | New repository |
 | Store secrets in Parameter Store | Workload | Dev account |
 | Deploy into the private subnet | Workload | Workload Terraform |

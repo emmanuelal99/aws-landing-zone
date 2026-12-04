@@ -4,7 +4,7 @@ A secure, multi-account AWS foundation built with AWS Organizations, IAM Identit
 
 The first workload running on it is a Django portfolio site: [secure-django-portfolio](https://github.com/emmanuelal99/secure-django-portfolio).
 
-**Status:** built and verified in November 2026, then torn down with Terraform to avoid ongoing cost. The Terraform code in this repository can rebuild it.
+**Status:** built, verified, and was destroyed, then rebuilt from code. The Dev and Security folders are each removed with `terraform destroy` and rebuilt with `terraform apply` ([D-009](docs/design-decisions.md#d-009-one-terraform-folder-per-account-so-dev-or-security-can-be-destroyed-on-its-own)).
 
 **Evidence:** screenshots of every control working are in the [evidence gallery](docs/evidence/README.md).
 
@@ -45,18 +45,15 @@ Dev VPC 10.0.0.0/16 (eu-west-2)
 
 ## Infrastructure as code
 
-The environment was first built in the console to understand each service, then imported into Terraform without changing anything (see [D-008](docs/design-decisions.md#d-008-how-the-existing-environment-was-brought-into-terraform)). The import results are in the [evidence gallery](docs/evidence/README.md#terraform-import).
+The environment was first built in the console, then imported into Terraform without changing anything (see [D-008](docs/design-decisions.md#d-008-how-the-existing-environment-was-brought-into-terraform)). The import results are in the [evidence gallery](docs/evidence/README.md#terraform-import).
 
-| File | Contents |
-|---|---|
-| `terraform/organization.tf` | Organisation, OUs and member accounts (protected with `prevent_destroy`) |
-| `terraform/policies.tf` | SCPs and the tag policy, read from the JSON files in `policies/` |
-| `terraform/identity.tf` | Permission sets, policies and the group-to-account access table |
-| `terraform/security_services.tf` | GuardDuty and other delegated administrators |
-| `terraform/logging.tf` | Organisation CloudTrail and its protected log bucket |
-| `terraform/baseline.tf` | Account-wide security settings in every account |
-| `terraform/network.tf` | Dev VPC, subnets, route tables and S3 endpoint |
-| `terraform/cost.tf` | Budget and cost anomaly alerts |
+The code is split into one folder per account, each with its own state ([D-009](docs/design-decisions.md#d-009-one-terraform-folder-per-account-so-dev-or-security-can-be-destroyed-on-its-own)):
+
+| Folder | What it holds | Destroy? |
+|---|---|---|
+| `terraform/management` | Organisation, OUs and accounts, all permission sets and assignments, SCPs and tag policy, management account settings, cost alerts, CloudTrail log bucket | Never |
+| `terraform/security` | GuardDuty in every account, organisation trail, Access Analyzer, delegated administrators, Security account settings | `terraform destroy` switches it all off |
+| `terraform/dev` | Dev account settings, IMDSv2 defaults, Dev VPC and subnets | `terraform destroy` removes it |
 
 **Safe by default:** every Terraform provider uses a read-only audit role unless a write role is chosen on the command line for one account and one change. A normal `terraform plan` can never change anything.
 
@@ -94,10 +91,11 @@ Each choice is recorded with its reasons and trade-offs ([design-decisions.md](d
 | [D-002](docs/design-decisions.md#d-002-using-one-security-account-for-logs-and-security-tooling) | One Security account for security services and logs |
 | [D-003](docs/design-decisions.md#d-003-sso-only-human-access-with-no-iam-users) | IAM Identity Center only, no IAM users |
 | [D-004](docs/design-decisions.md#d-004-restrict-all-activity-to-eu-west-2) | Region lock to `eu-west-2` for every action |
-| [D-005](docs/design-decisions.md#d-005-guardduty-enabled-for-the-whole-organisation-managed-from-the-security-account) | GuardDuty for the whole organisation, with only the plans in use |
+| [D-005](docs/design-decisions.md#d-005-guardduty-enabled-for-the-whole-organisation-managed-from-the-security-account) | GuardDuty in every account, managed in Terraform, with only the plans in use |
 | [D-006](docs/design-decisions.md#d-006-prowler-on-demand-instead-of-security-hub-and-aws-config) | Prowler on demand instead of Security Hub and Config, to avoid ongoing cost |
 | [D-007](docs/design-decisions.md#d-007-terraform-state-is-stored-locally-one-state-per-project) | Local Terraform state, one state per project |
 | [D-008](docs/design-decisions.md#d-008-how-the-existing-environment-was-brought-into-terraform) | How the existing environment was imported into Terraform |
+| [D-009](docs/design-decisions.md#d-009-one-terraform-folder-per-account-so-dev-or-security-can-be-destroyed-on-its-own) | One Terraform folder per account, so Dev or Security can be destroyed on its own |
 
 ## Running a workload on the platform
 
@@ -106,12 +104,14 @@ Each choice is recorded with its reasons and trade-offs ([design-decisions.md](d
 ## Repository structure
 
 ```
-policies/scp/       Service control policies (source for Terraform)
-policies/tag/       Tag policy (source for Terraform)
-scripts/            nat-on.sh and nat-off.sh
-terraform/          Terraform code for the whole landing zone
-docs/               Design decisions, findings, Prowler triage, onboarding guide
-docs/evidence/      Screenshots of each control, with private details covered
+policies/scp/           Service control policies (source for Terraform)
+policies/tag/           Tag policy (source for Terraform)
+scripts/                nat-on.sh and nat-off.sh
+terraform/management/   Organisation, accounts, sign-in access, guardrails, cost alerts, log bucket (never destroyed)
+terraform/security/     GuardDuty, CloudTrail trail, Access Analyzer, Security settings (apply / destroy)
+terraform/dev/          Dev settings and network (apply / destroy)
+docs/                   Design decisions, findings, Prowler triage, onboarding guide
+docs/evidence/          Screenshots of each control, with private details covered
 ```
 
 ## Cost
