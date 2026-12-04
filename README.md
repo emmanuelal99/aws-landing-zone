@@ -4,7 +4,7 @@ A secure, multi-account AWS foundation built with AWS Organizations, IAM Identit
 
 The first workload running on it is a Django portfolio site: [secure-django-portfolio](https://github.com/emmanuelal99/secure-django-portfolio).
 
-**Status:** built verified, and was destroyed, then rebuilt from code. The Dev and Security folders are each removed with `terraform destroy` and rebuilt with `terraform apply` ([D-009](docs/design-decisions.md#d-009-one-terraform-folder-per-account-so-dev-or-security-can-be-destroyed-on-its-own)).
+**Status:** built, verified, and was destroyed, then rebuilt from code. The Dev and Security folders are each removed with `terraform destroy` and rebuilt with `terraform apply` ([D-009](docs/design-decisions.md#d-009-one-terraform-folder-per-account-so-dev-or-security-can-be-destroyed-on-its-own)).
 
 **Evidence:** screenshots of every control working are in the [evidence gallery](docs/evidence/README.md).
 
