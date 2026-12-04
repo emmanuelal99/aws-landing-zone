@@ -1,44 +1,14 @@
-# Organisation CloudTrail. The trail is defined in the management account and
-# writes to a bucket in the Security account, so even an administrator of the
-# management account cannot quietly delete the evidence.
+# CloudTrail log bucket (Security account). The bucket is kept here, in the
+# folder that is never destroyed, so the audit history survives when the
+# security folder (which holds the trail) is destroyed (D-009). Even an
+# administrator of the management account cannot quietly delete the evidence.
 
 locals {
   mgmt_account_id = aws_organizations_organization.this.master_account_id
 
-  # Built as text rather than referencing aws_cloudtrail.org.arn: the bucket
-  # policy must exist before the trail, so the policy cannot depend on the trail.
+  # Built as text: the trail is in the security folder, which this folder never
+  # reads. The name must match aws_cloudtrail.org in security/logging.tf.
   org_trail_arn = "arn:aws:cloudtrail:eu-west-2:${local.mgmt_account_id}:trail/org-trail"
-}
-
-# ---------------------------------------------------------------------------
-# Trail (management account)
-# ---------------------------------------------------------------------------
-
-resource "aws_cloudtrail" "org" {
-  provider = aws.mgmt
-
-  name                          = "org-trail"
-  s3_bucket_name                = aws_s3_bucket.cloudtrail_logs.id
-  is_organization_trail         = true
-  is_multi_region_trail         = true
-  include_global_service_events = true
-  enable_log_file_validation    = true # signed digest files detect edited or deleted logs
-  enable_logging                = true
-
-  # Management events only. Data events (for example S3 object reads) are not
-  # recorded, to keep cost low.
-  advanced_event_selector {
-    name = "Management events selector"
-
-    field_selector {
-      field  = "eventCategory"
-      equals = ["Management"]
-    }
-  }
-
-  tags = { Project = "Portfolio", Env = "Management", Owner = "Emmy" }
-
-  depends_on = [aws_s3_bucket_policy.cloudtrail_logs]
 }
 
 # ---------------------------------------------------------------------------

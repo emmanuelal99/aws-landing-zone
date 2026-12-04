@@ -113,7 +113,9 @@ Organizations management account.
 
 ## D-005: GuardDuty enabled for the whole organisation, managed from the Security account
 
-**Decision:** GuardDuty is enabled in eu-west-2 for every account in the organisation. The Security account is the delegated administrator, so all findings are viewed and managed there. Auto-enable is set for all accounts, so a new account joins with GuardDuty already on.
+**Decision:** GuardDuty is enabled in eu-west-2 for every account in the organisation. The Security account is the delegated administrator, so all findings are viewed and managed there. Each account's detector and membership is managed in Terraform (`terraform/security/security_services.tf`). A new account is added to the `guardduty_members` list in the same change that creates it.
+
+**Why not auto-enable:** auto-enable was first set to `ALL`, so new accounts joined on their own. But while it is `ALL`, GuardDuty cannot be switched off in a member account, and removing a member leaves its detector running as a standalone account. A destroy then left detectors running and charging until they were deleted by hand. With auto-enable set to `NONE` and every detector in Terraform, `terraform destroy` removes all of them.
 
 **Enabled:** foundational detection (CloudTrail management events, VPC flow logs and DNS logs) and S3 Protection. Together these cover everything that runs today.
 
@@ -128,7 +130,9 @@ Organizations management account.
 
 **Management account:** it cannot be enrolled by the delegated administrator and had to turn GuardDuty on itself first (F-007).
 
-**Cost control:** each account has a 30-day free trial. The GuardDuty Usage page is reviewed before the trial ends.
+**Cost control:** each account has a 30-day free trial, which was used when the landing zone was first built. The GuardDuty Usage page is reviewed a week after each rebuild. Destroying the security folder (D-009) switches GuardDuty off in every account.
+
+**Plans after a rebuild:** S3 Protection is set in Terraform for every account. The other plans keep their defaults, so they are checked after each apply with `aws guardduty get-detector` in the Security account.
 
 **Evidence:** [GuardDuty members, plans and sample findings](evidence/README.md#threat-detection)
 
@@ -203,10 +207,33 @@ Organizations management account.
 | Item | Reason |
 |---|---|
 | The management account itself | Terraform runs from it, and it cannot be closed or removed like a member account |
-| Member GuardDuty detectors | Controlled by the organisation setting "auto-enable ALL"; managing them one by one would conflict |
-| GuardDuty per-plan settings | Not reliably importable; can be adopted later by applying the same values |
 | Identity Center users and groups | Personal data; groups are looked up by name instead |
-| IMDS account defaults | Cannot be imported; managing them requires a write |
 | Parameter Store values | Secrets would be stored in plain text in the state (D-007) |
 
+Member GuardDuty detectors, S3 Protection and the IMDS account defaults were first left out of Terraform. They were brought in when the code was split into one folder per account (D-009), so a destroy removes them and an apply brings them back.
+
 **Evidence:** [Terraform import results](evidence/README.md#terraform-import)
+
+## D-009: One Terraform folder per account, so Dev or Security can be destroyed on its own
+
+**Decision:** The Terraform code is split into three folders, each with its own state:
+
+| Folder | Contents | Lifecycle |
+|---|---|---|
+| `terraform/management` | Organisation, OUs, member accounts, every permission set and account assignment, SCPs and tag policy, management account settings, budget and anomaly alerts, CloudTrail log bucket | Never destroyed. Changed with reviewed plans. |
+| `terraform/security` | GuardDuty in every account, organisation CloudTrail trail, IAM Access Analyzer, delegated administrators, Security account settings | `terraform apply` to build, `terraform destroy` to switch off |
+| `terraform/dev` | Dev account settings, IMDSv2 defaults, Dev network | `terraform apply` to build, `terraform destroy` to remove |
+
+**Why:** the first teardown destroyed everything at once, closed the member accounts, and needed manual clean-up of GuardDuty detectors and the log bucket. Reopening the accounts then needed an AWS Support case and a wait of several hours. With one folder per account, Dev or Security can be destroyed on its own with one command, and nothing is left to do by hand.
+
+**What goes where:**
+
+- **Management:** anything that would lock people out (permission sets and assignments), lose history (the log bucket), or need AWS Support to undo (accounts). The SCPs and tag policy are organisation-wide and free, so they stay on whichever account is destroyed. Every sign-in profile keeps working, because Terraform's read-only default profiles depend on the Auditor permission set.
+- **Security:** the services the Security account runs for the whole organisation, and the ones that cost money while they run. GuardDuty is here for every account, Dev included, so destroying this folder switches GuardDuty off everywhere.
+- **Dev:** only what exists for the Dev account itself. Destroying Dev leaves Dev monitored by GuardDuty while the security folder is applied.
+
+**Accounts stay open:** a destroy removes what Terraform built inside an account. It never closes the account, because closing needs AWS Support to undo.
+
+**How the folders connect:** the security folder reads account IDs and email addresses from AWS Organizations with data sources (`terraform/security/data.tf`). No folder reads another folder's state file, and only the management folder has a `terraform.tfvars`.
+
+**Moving to three folders:** the existing state was copied into each folder, and `terraform state rm` removed from each copy the resources that belong to the other folders. Nothing was destroyed or re-created. The settings that had been made by hand were then imported (D-008), and a read-only plan in each folder showed `No changes`.
