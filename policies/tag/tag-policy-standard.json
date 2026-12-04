@@ -6,7 +6,8 @@
             },
             "tag_value": {
                 "@@assign": [
-                    "Portfolio"
+                    "Portfolio",
+                    "BusFleet"
                 ]
             },
             "enforced_for": {
