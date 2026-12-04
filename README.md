@@ -4,7 +4,7 @@ A secure, multi-account AWS foundation built with AWS Organizations, IAM Identit
 
 The first workload running on it is a Django portfolio site: [secure-django-portfolio](https://github.com/emmanuelal99/secure-django-portfolio).
 
-**Status:** built and verified in November 2026, torn down, then rebuilt from this code in December 2026. The Dev and Security folders are each removed with `terraform destroy` and rebuilt with `terraform apply` ([D-009](docs/design-decisions.md#d-009-one-terraform-folder-per-account-so-dev-or-security-can-be-destroyed-on-its-own)).
+**Status:** built verified, and was destroyed, then rebuilt from code. The Dev and Security folders are each removed with `terraform destroy` and rebuilt with `terraform apply` ([D-009](docs/design-decisions.md#d-009-one-terraform-folder-per-account-so-dev-or-security-can-be-destroyed-on-its-own)).
 
 **Evidence:** screenshots of every control working are in the [evidence gallery](docs/evidence/README.md).
 
@@ -45,7 +45,7 @@ Dev VPC 10.0.0.0/16 (eu-west-2)
 
 ## Infrastructure as code
 
-The environment was first built in the console to understand each service, then imported into Terraform without changing anything (see [D-008](docs/design-decisions.md#d-008-how-the-existing-environment-was-brought-into-terraform)). The import results are in the [evidence gallery](docs/evidence/README.md#terraform-import).
+The environment was first built in the console, then imported into Terraform without changing anything (see [D-008](docs/design-decisions.md#d-008-how-the-existing-environment-was-brought-into-terraform)). The import results are in the [evidence gallery](docs/evidence/README.md#terraform-import).
 
 The code is split into one folder per account, each with its own state ([D-009](docs/design-decisions.md#d-009-one-terraform-folder-per-account-so-dev-or-security-can-be-destroyed-on-its-own)):
 
@@ -80,7 +80,6 @@ Problems found while building and importing, each with the cause, the fix and th
 - **[F-007](docs/findings.md#f-007-guardduty-could-not-be-turned-on-in-the-management-account-from-the-security-account):** the Security account could not turn on GuardDuty in the management account. The management account has to enable it first.
 - **[F-008](docs/findings.md#f-008-read-only-auditor-role-could-not-read-cloudfront-function-code), [F-010](docs/findings.md#f-010-read-only-auditor-role-could-not-read-budgets-or-cost-anomaly-alerts):** the read-only Auditor role needed specific extra read actions to review CloudFront function code and cost guardrails.
 - **[F-009](docs/findings.md#f-009-ebs-encryption-by-default-was-off-in-the-security-account):** EBS encryption by default was off in the Security account. Found while preparing the Terraform import, then fixed through Terraform.
-- **[F-011](docs/findings.md#f-011-guardduty-plans-that-should-be-off-were-on-in-the-management-account):** a GuardDuty detector created from the command line used AWS's default plans, which turned on paid plans that the design leaves off. Every plan is now set in code.
 
 ## Design decisions
 
